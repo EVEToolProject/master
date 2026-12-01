@@ -1,6 +1,6 @@
 # Project overview
 
-EVETool is evolving from a C++20 Linux desktop multiboxing application into a modular toolkit for EVE Online. Existing functionality includes EVE SSO/ESI, accounts and characters, skill plans and tags, Data Center Planner, universe and inventory tools, and multiboxing. The exact implemented feature set must be verified in the source repository; this document does not assert that every planned feature exists.
+EVETool is a modular toolkit for EVE Online. Existing functionality includes EVE SSO/ESI, accounts and characters, skill plans and tags, Data Center Planner, universe and inventory tools, and multiboxing. The exact implemented feature set must be verified in the source repository; this document does not assert that every planned feature exists.
 
 ## Goals
 
