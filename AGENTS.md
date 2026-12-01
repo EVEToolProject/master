@@ -1,33 +1,23 @@
 # EVETool — Agent instructions
 
-This repository is the authoritative source of project-wide instructions for all EVETool repositories, including private modules outside the organization.
+Applies to all EVETool repositories. Read the approved central `AGENTS.md` from `EVEToolProject/master@master` and the target repository's local instructions. Read only relevant documents from the same central commit:
 
-## Mandatory initialization
+- Architecture, dependencies, CMake: [Architecture](docs/Architecture.md).
+- Module system, lifecycle and GTK/gtkmm: [Module system](docs/ModuleSystem.md); also [Architecture](docs/Architecture.md) for framework targets and dependencies.
+- Repository initialization or agent instruction synchronization: [evetool-agent-setup](skills/evetool-agent-setup/SKILL.md).
 
-Read the following documents:
+If central instructions are unavailable, do not modify project repositories.
 
-- [Project overview](docs/ProjectOverview.md)
-- [Architecture](docs/Architecture.md)
-- [Git workflow](docs/GitWorkflow.md)
+- Modify files only when asked. Use feature branches; every repository's primary branch is `master`. No direct commits to established master; authorized initial commits to empty repositories are allowed. Commit/push only as authorized by the task. Merge only with explicit approval, always squash. Do not rewrite unrelated history without approval.
+- Never publish private multibox code, history or confidential configuration or change private repository visibility without approval.
+- Communicate in Ukrainian unless asked otherwise; write shared technical documentation in English.
 
-Read all applicable task-specific documents below and the target repository's local instructions. For the central repository itself, use the approved `master` instructions as the baseline; a feature branch can propose changes but is not yet the project-wide authority. Do not rely solely on cached documents or chat history. If the approved central instructions cannot be obtained, report the blocker and do not modify project repositories.
+The coding style below is intentionally duplicated in every repository's AGENTS.md and in [CodingStyle.md](docs/CodingStyle.md). Keep all copies identical.
 
-| Task | Required additional reading |
-|---|---|
-| Module infrastructure, public interfaces | [ModuleFramework](docs/ModuleFramework.md) |
-| Load/Unload, hot reload, object ownership and callbacks | [Module lifecycle](docs/ModuleLifecycle.md), [ModuleFramework](docs/ModuleFramework.md) |
-| CMake, dependencies, Git submodules, packaging, portability | [Build system](docs/BuildSystem.md) |
-| GTK/gtkmm, widgets, UI integration | [GUI conventions](docs/GuiConventions.md), [Module lifecycle](docs/ModuleLifecycle.md) |
-| C++ source changes | [Coding conventions](docs/CodingConventions.md) |
-| Repository split, extraction or migration | [Migration plan](docs/MigrationPlan.md), all affected architecture documents |
+## Mandatory C++ coding style
 
-## Non-negotiable rules
-
-- Every repository uses `master` as its primary/default branch. No direct commits to an established `master`; use feature branches and squash merge only after explicit user authorization. An authorized initial commit to an empty repository is the exception.
-- Do not publish private multiboxing code, confidential configuration or private history. Public builds must not require private repository access.
-- Do not modify files unless the user requests changes. A planning document is not an implementation order. Do not silently change approved architecture or requirements.
-- Do not claim tests, builds, or remote changes succeeded unless verified. Report blockers and assumptions. Respond in Ukrainian unless asked otherwise.
-
-## Maintenance and precedence
-
-Project-wide rules live here; local instructions supplement them and must not silently contradict them. Explicit user instructions can authorize changes to project requirements; document such changes as part of the authorized work. Code is authoritative about current implementation; approved documentation describes intended architecture. Distinguish requirements from proposals and unresolved decisions. Keep the central documentation concise, consistent, and free of private implementation details. Do not duplicate it across repositories.
+- Always use explicit `this->` when accessing non-static data members or calling non-static member functions of the current object, including inherited members. Qualify static members with their class name.
+- Do not use member-specific naming prefixes or suffixes (e.g. `m_`, leading or trailing underscores). Explicit `this->` makes them redundant.
+- Use fully namespace-qualified names, even inside the declaring namespace. Never use `using namespace` or using declarations. The only permitted use of `using` is a type alias that gives a descriptive, domain-specific name to an instantiated standard-library template container (e.g. `using CharacterIds = std::vector<CharacterId>;`); never use aliases merely to shorten qualified names. Long names and lines caused by qualification are not style defects; address the underlying architecture separately if needed.
+- All new code must follow these rules, even in nonconforming legacy classes or modules. Existing code may be corrected opportunistically, but do not spend time or tokens on style-only rewrites unless explicitly requested, including during migration. Existing identifiers may be referenced without renaming them.
+- No new `friend`, `throw` or exception-based behavior without explicit approval of each use, including potential exception call sites.
