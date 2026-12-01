@@ -1,0 +1,3 @@
+[submodule "dependencies/ModuleFramework"]
+	url = https://github.com/EVEToolProject/ModuleFramework.git
+	path = dependencies/ModuleFramework

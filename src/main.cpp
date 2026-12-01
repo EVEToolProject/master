@@ -1,0 +1,192 @@
+#include <ModuleFramework/ModuleManager.hpp>
+
+#ifdef EVETOOL_WITH_HELLOWORLD
+#include <HelloWorld/Interfaces.hpp>
+#endif
+
+#include <gtkmm/application.h>
+#include <gtkmm/applicationwindow.h>
+#include <gtkmm/box.h>
+#include <gtkmm/button.h>
+#include <gtkmm/label.h>
+#include <gtkmm/listbox.h>
+
+namespace
+{
+enum class Action { Load, Unload, Reload };
+
+#ifdef EVETOOL_WITH_HELLOWORLD
+constexpr ModuleFramework::Version helloVersion{1, 0};
+#endif
+
+class Window
+{
+public:
+    explicit Window(const std::filesystem::path& directory)
+        : manager(directory / "modules", directory / "modules.conf")
+    {
+        this->window.set_title("EVETool");
+        this->window.set_default_size(460, 320);
+        this->content.set_margin(16);
+        this->window.set_child(this->content);
+
+        this->content.append(this->modules);
+        this->modules.set_selection_mode(Gtk::SelectionMode::SINGLE);
+        for (const auto& info : this->manager.modules())
+        {
+            auto* label = Gtk::make_managed<Gtk::Label>(info.id);
+            label->set_xalign(0);
+            label->set_margin(6);
+            this->modules.append(*label);
+            this->rows.push_back(label);
+        }
+
+        this->content.append(this->controls);
+        this->controls.append(this->load);
+        this->controls.append(this->unload);
+        this->controls.append(this->reload);
+        this->content.append(this->operationStatus);
+        this->operationStatus.set_xalign(0);
+        this->operationStatus.set_wrap(true);
+
+#ifdef EVETOOL_WITH_HELLOWORLD
+        this->content.append(this->hostButton);
+        this->content.append(this->hostStatus);
+        this->content.append(this->panelBox);
+        this->hostButton.signal_clicked().connect([this] {
+            if (!this->greeting.visit([this](HelloWorld::Greeting& object) noexcept {
+                this->hostStatus.set_text(object.message());
+            }))
+                this->hostStatus.set_text("HelloWorld is unavailable.");
+        });
+#endif
+
+        this->load.signal_clicked().connect([this] { this->operate(::Action::Load); });
+        this->unload.signal_clicked().connect([this] { this->operate(::Action::Unload); });
+        this->reload.signal_clicked().connect([this] { this->operate(::Action::Reload); });
+        this->modules.signal_row_selected().connect([this](Gtk::ListBoxRow*) { this->updateControls(); });
+        if (auto* first = this->modules.get_row_at_index(0))
+            this->modules.select_row(*first);
+        else
+            this->operationStatus.set_text("No modules discovered.");
+        this->updateControls();
+    }
+
+    void present(Gtk::Application& application)
+    {
+        application.add_window(this->window);
+        this->window.present();
+    }
+
+private:
+#ifdef EVETOOL_WITH_HELLOWORLD
+    void attachHelloWorld()
+    {
+        this->greeting = this->manager.acquire<HelloWorld::Greeting>(HelloWorld::moduleId, ::helloVersion,
+            [](void* context) noexcept {
+                auto& owner = *static_cast<::Window*>(context);
+                owner.greeting.reset();
+                owner.hostStatus.set_text("");
+            }, this);
+        this->panel = this->manager.acquire<HelloWorld::Panel>(HelloWorld::moduleId, ::helloVersion,
+            [](void* context) noexcept {
+                auto& owner = *static_cast<::Window*>(context);
+                if (auto* widget = owner.panelBox.get_first_child())
+                    owner.panelBox.remove(*widget);
+                owner.panel.reset();
+            }, this);
+        this->panel.visit([this](HelloWorld::Panel& object) noexcept {
+            this->panelBox.append(object.widget());
+        });
+        this->hostStatus.set_text("");
+    }
+#endif
+
+    void operate(::Action action)
+    {
+        const auto* selected = this->modules.get_selected_row();
+        if (!selected)
+            return;
+
+        const auto& id = this->manager.modules()[selected->get_index()].id;
+        std::optional<ModuleFramework::Version> required;
+#ifdef EVETOOL_WITH_HELLOWORLD
+        if (id == HelloWorld::moduleId)
+            required = ::helloVersion;
+#endif
+
+        ModuleFramework::Result result;
+        switch (action)
+        {
+            case ::Action::Load:
+                result = this->manager.load(id, required);
+                break;
+            case ::Action::Unload:
+                result = this->manager.unload(id);
+                break;
+            case ::Action::Reload:
+                result = this->manager.reload(id, required);
+                break;
+        }
+
+#ifdef EVETOOL_WITH_HELLOWORLD
+        if (result.ok && action != ::Action::Unload && id == HelloWorld::moduleId)
+            this->attachHelloWorld();
+#endif
+        this->operationStatus.set_text(result.message);
+        this->updateControls();
+    }
+
+    void updateControls()
+    {
+        const auto& discovered = this->manager.modules();
+        for (std::size_t index = 0; index < discovered.size(); ++index)
+        {
+            const auto& info = discovered[index];
+            const bool loaded = this->manager.isLoaded(info.id);
+            this->rows[index]->set_text(info.id + " " + std::to_string(info.version.major) + "."
+                + std::to_string(info.version.minor) + (loaded ? "   Loaded" : "   Unloaded"));
+        }
+
+        const auto* selected = this->modules.get_selected_row();
+        const bool loaded = selected && this->manager.isLoaded(discovered[selected->get_index()].id);
+        this->load.set_sensitive(selected && !loaded);
+        this->unload.set_sensitive(loaded);
+        this->reload.set_sensitive(loaded);
+    }
+
+    Gtk::ApplicationWindow window;
+    Gtk::Box content{Gtk::Orientation::VERTICAL, 10};
+    Gtk::ListBox modules;
+    std::vector<Gtk::Label*> rows;
+    Gtk::Box controls{Gtk::Orientation::HORIZONTAL, 6};
+    Gtk::Button load{"Load"};
+    Gtk::Button unload{"Unload"};
+    Gtk::Button reload{"Reload"};
+    Gtk::Label operationStatus;
+#ifdef EVETOOL_WITH_HELLOWORLD
+    Gtk::Button hostButton{"Call HelloWorld from EVETool"};
+    Gtk::Label hostStatus;
+    Gtk::Box panelBox{Gtk::Orientation::VERTICAL};
+    ModuleFramework::Export<HelloWorld::Greeting> greeting;
+    ModuleFramework::Export<HelloWorld::Panel> panel;
+#endif
+    ModuleFramework::ModuleManager manager;
+};
+}
+
+int main(int argc, char** argv)
+{
+    const auto application = Gtk::Application::create("io.github.evetoolproject.EVETool");
+    std::unique_ptr<::Window> window;
+    application->signal_activate().connect([&] {
+        if (!window)
+        {
+            std::error_code error;
+            auto executable = std::filesystem::read_symlink("/proc/self/exe", error);
+            window = std::make_unique<::Window>(executable.parent_path());
+        }
+        window->present(*application);
+    });
+    return application->run(argc, argv);
+}
