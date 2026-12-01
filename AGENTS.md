@@ -6,6 +6,7 @@ Applies to all EVETool repositories. Read the approved central `AGENTS.md` from 
 - Runtime modules, framework, unloading: [Architecture](docs/Architecture.md) and [Module lifecycle](docs/ModuleLifecycle.md).
 - GTK/gtkmm: [GUI](docs/GuiConventions.md); also lifecycle for reloadable GUI.
 - Repository extraction: [Migration](docs/MigrationPlan.md).
+- Repository initialization or agent instruction synchronization: [evetool-agent-setup](skills/evetool-agent-setup/SKILL.md).
 
 If central instructions are unavailable, do not modify project repositories.
 
