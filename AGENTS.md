@@ -4,7 +4,7 @@ This repository is the authoritative source of project-wide instructions for all
 
 ## Mandatory initialization
 
-Before beginning any EVETool task, retrieve the current root AGENTS.md from the `master` branch of https://github.com/EVEToolProject/master. Read the following documents at the same central commit:
+Read the following documents:
 
 - [Project overview](docs/ProjectOverview.md)
 - [Architecture](docs/Architecture.md)
