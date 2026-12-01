@@ -3,9 +3,7 @@
 Applies to all EVETool repositories. Read the approved central `AGENTS.md` from `EVEToolProject/master@master` and the target repository's local instructions. Read only relevant documents from the same central commit:
 
 - Architecture, dependencies, CMake: [Architecture](docs/Architecture.md).
-- Runtime modules, framework, unloading: [Architecture](docs/Architecture.md) and [Module lifecycle](docs/ModuleLifecycle.md).
-- GTK/gtkmm: [GUI](docs/GuiConventions.md); also lifecycle for reloadable GUI.
-- Repository extraction: [Migration](docs/MigrationPlan.md).
+- Module system, lifecycle and GTK/gtkmm: [Module system](docs/ModuleSystem.md); also [Architecture](docs/Architecture.md) for framework targets and dependencies.
 - Repository initialization or agent instruction synchronization: [evetool-agent-setup](skills/evetool-agent-setup/SKILL.md).
 
 If central instructions are unavailable, do not modify project repositories.
