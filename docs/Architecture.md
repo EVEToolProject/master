@@ -1,11 +1,9 @@
 # Architecture
 
-## Approved direction
+EVETool is a modular C++20 desktop toolkit for EVE Online.
 
-The central EVETool application provides the main GUI, application-specific integration and services, build configuration, packaging, and selection of modules. Functional implementations belong to their respective repositories. Each module exposes a central class responsible for its own lifecycle and a clear public interface. Shared module infrastructure belongs in ModuleFramework; it must not depend on EVETool or domain-specific modules.
-
-Every functional module is optional at compile time. Selected functional modules are also runtime optional. A configuration must satisfy the selected modules' required dependencies; unsupported combinations should be rejected or explicitly diagnosed. Disabling a module removes its functionality and UI and must not require its source or private dependencies. ModuleFramework is foundational infrastructure, not necessarily optional.
-
-Modules may depend on one another through documented interfaces and CMake targets; avoid cyclic dependencies and knowledge of another repository's internal layout. Runtime-optional modules must not become required dynamic-link dependencies of the executable or required libraries. Modules that need to be independently unloadable must not have hard dynamic-link dependencies on each other's implementations. Use C++ virtual interfaces and stable contracts to access their functionality. The central application's integration logic decides what is loaded and which services are exposed; ModuleFramework supplies generic loading and lifetime mechanisms.
-
-Modules and the central application use compatible toolchains, standard libraries and ABI settings. C linkage for factory entry points does not make C++ interfaces universally binary compatible. See [ModuleFramework](ModuleFramework.md), [Module lifecycle](ModuleLifecycle.md) and [Migration plan](MigrationPlan.md).
+- `EVEToolProject/master`: main GUI, integration and module selection. Domain services are independent of GUI views. Each functional module has its own repository, central lifecycle class and public interface.
+- All functional modules are compile-time optional; selected modules are runtime optional. Disabled modules require neither source nor UI. Runtime-optional implementations must not be ordinary link dependencies; independently unloadable modules must not link each other's implementations.
+- ModuleFramework is generic infrastructure, independent of EVE and GTK: `ModuleFramework::Interfaces` (INTERFACE, abstract contracts/common types) and `ModuleFramework::Core` (SHARED, implementations/base classes). Core publicly exposes Interfaces and is an ordinary dynamic dependency, not a manually loaded plugin. Link Core only when its implementations are required; use one compatible Core per process.
+- Use Git submodules and named CMake targets. Expose cross-module headers through `cmake/Headers.cmake` and `ModuleName::Headers` INTERFACE targets. The integration root resolves paths, includes header declarations before adding module subdirectories; modules refer to targets, never hardcoded parent/sibling paths. Standalone dependency paths are configurable. Reuse existing compatible Framework targets in integrated builds; standalone builds may use a pinned nested submodule.
+- Support Linux and public WSL builds without private Multibox source or credentials. Keep Linux-specific multibox functionality isolated. Native Windows is not part of this migration.
