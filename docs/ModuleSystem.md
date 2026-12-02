@@ -20,7 +20,7 @@ Each consumer, including the main application, declares the required version of 
 
 Implement ModuleFramework without third-party module management libraries.
 
-Use an abstract NativeLibrary interface for OS-specific loader operations. DynamicLibrary owns the handle, discovers the file, reports errors, and exposes independent Found, Opened and Mapped status flags. Close only releases the handle. Status checks the loader's current mappings by the discovered canonical path, independently of previous open or close calls. The manager checks actual unmapping separately and blocks reopening until the library is unmapped. Reuse one DynamicLibrary per registered module. The singleton manager resides in the shared Core.
+Use an abstract NativeLibrary interface for OS-specific loader operations. DynamicLibrary owns the handle, discovers the file, reports errors, and exposes independent Found, Opened and NotMapped status flags. Close only releases the handle. Discovery resolves a canonical absolute path for loading; status compares its basename against the loader's current object names. Retain the previous path until its filename is confirmed unmapped. The manager blocks opening if a matching name is mapped or the check fails, and reports check errors separately. Managed symlinks are supported; duplicate basenames conservatively block loading. External loads under different names or in separate loader namespaces are outside the contract. Reuse one DynamicLibrary per registered module. The singleton manager resides in the shared Core.
 
 ## GUI
 

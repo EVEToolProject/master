@@ -203,10 +203,12 @@ private:
                 description += "   Loaded";
             else if (ModuleFramework::hasStatus(info.status, ModuleFramework::LibraryStatus::Opened))
                 description += "   Handle still open";
-            else if (ModuleFramework::hasStatus(info.status, ModuleFramework::LibraryStatus::Mapped))
-                description += "   Still mapped";
-            else if (ModuleFramework::hasStatus(info.status, ModuleFramework::LibraryStatus::Found))
+            else if (!info.statusError.empty())
+                description += "   Mapping check failed: " + info.statusError;
+            else if (ModuleFramework::hasStatus(info.status, ModuleFramework::LibraryStatus::NotMapped))
                 description += "   Unloaded";
+            else if (ModuleFramework::hasStatus(info.status, ModuleFramework::LibraryStatus::Found))
+                description += "   Still mapped";
             else
                 description += "   Not found";
             this->rows[index]->set_text(description);
@@ -216,10 +218,11 @@ private:
         const bool loaded = selected && this->manager.isLoaded(this->moduleIds[selected->get_index()]);
         const bool opened = selected && ModuleFramework::hasStatus(
             discovered[selected->get_index()].status, ModuleFramework::LibraryStatus::Opened);
-        const bool mapped = selected && ModuleFramework::hasStatus(
-            discovered[selected->get_index()].status, ModuleFramework::LibraryStatus::Mapped);
+        const bool mappingNotConfirmedAbsent = selected
+            && ModuleFramework::hasStatus(discovered[selected->get_index()].status, ModuleFramework::LibraryStatus::Found)
+            && !ModuleFramework::hasStatus(discovered[selected->get_index()].status, ModuleFramework::LibraryStatus::NotMapped);
         this->load.set_sensitive(selected && !loaded);
-        this->unload.set_sensitive(loaded || opened || mapped);
+        this->unload.set_sensitive(loaded || opened || mappingNotConfirmedAbsent);
         this->reload.set_sensitive(loaded);
         this->updatingControls = false;
     }
