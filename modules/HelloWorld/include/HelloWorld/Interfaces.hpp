@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 namespace Gtk
 {
 class Widget;
@@ -7,7 +9,7 @@ class Widget;
 
 namespace HelloWorld
 {
-inline constexpr char moduleId[] = "HelloWorld";
+inline constexpr std::uint32_t moduleId = 1;
 
 class Greeting
 {

@@ -20,6 +20,15 @@ enum class Action { Load, Unload, Reload };
 constexpr ModuleFramework::Version helloVersion{1, 0};
 #endif
 
+std::string moduleName(std::uint32_t id)
+{
+#ifdef EVETOOL_WITH_HELLOWORLD
+    if (id == HelloWorld::moduleId)
+        return "HelloWorld";
+#endif
+    return std::to_string(id);
+}
+
 class Window
 {
 public:
@@ -146,7 +155,7 @@ private:
             auto log = this->errorLog.get_text().raw();
             if (!log.empty())
                 log += '\n';
-            log += id + ": " + result.message;
+            log += ::moduleName(id) + ": " + result.message;
             this->errorLog.set_text(log);
         }
         this->updateControls();
@@ -159,13 +168,13 @@ private:
         this->updatingControls = true;
 
         const auto discovered = this->manager.modules();
-        std::vector<std::string> ids;
+        std::vector<std::uint32_t> ids;
         for (const auto& info : discovered)
             ids.push_back(info.id);
 
         if (ids != this->moduleIds)
         {
-            std::string previous;
+            std::optional<std::uint32_t> previous;
             if (const auto* selected = this->modules.get_selected_row())
                 previous = this->moduleIds[selected->get_index()];
 
@@ -178,7 +187,7 @@ private:
             for (std::size_t index = 0; index < discovered.size(); ++index)
             {
                 const auto& info = discovered[index];
-                auto* label = Gtk::make_managed<Gtk::Label>(info.id);
+                auto* label = Gtk::make_managed<Gtk::Label>(::moduleName(info.id));
                 label->set_xalign(0);
                 label->set_margin(6);
                 this->modules.append(*label);
@@ -196,7 +205,7 @@ private:
         {
             const auto& info = discovered[index];
             const bool loaded = this->manager.isLoaded(info.id);
-            std::string description = info.id;
+            std::string description = ::moduleName(info.id);
             if (info.version)
                 description += " " + std::to_string(info.version->major) + "." + std::to_string(info.version->minor);
             if (loaded)
@@ -230,7 +239,7 @@ private:
     Gtk::Box content{Gtk::Orientation::VERTICAL, 10};
     Gtk::ListBox modules;
     std::vector<Gtk::Label*> rows;
-    std::vector<std::string> moduleIds;
+    std::vector<std::uint32_t> moduleIds;
     bool updatingControls = false;
     Gtk::Box controls{Gtk::Orientation::HORIZONTAL, 6};
     Gtk::Button load{"Load"};

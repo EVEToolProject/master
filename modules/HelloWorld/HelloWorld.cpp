@@ -9,7 +9,8 @@
 #include <cstring>
 #include <new>
 
-MODULE_FRAMEWORK_IDENTITY("HelloWorld", 1, 0);
+static_assert(HelloWorld::moduleId == 1);
+MODULE_FRAMEWORK_IDENTITY(1, 1, 0);
 
 namespace
 {
