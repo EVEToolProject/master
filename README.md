@@ -16,7 +16,9 @@ cmake --build build
 ./build/bin/EVETool
 ```
 
-EVETool scans the `modules/` directory next to its executable on startup.
+EVETool registers its known runtime modules at startup and searches for their
+libraries in the `modules/` directory next to its executable. Missing registered
+modules remain visible and discovery is retried on Load.
 Create an optional `modules.conf` next to the executable to add search
 directories, one path per line. Relative paths start from the config file's
 directory.
@@ -25,7 +27,8 @@ Select HelloWorld and click **Load**. Both the module's **Say hello from module*
 button and the application's **Call HelloWorld from EVETool** button display a
 message. Click **Unload** to remove the module widget. The application button
 remains available and reports that HelloWorld is unavailable until it is loaded
-again.
+again. If the library remains mapped after Unload, the UI reports an error and
+blocks reopening until the old mapping disappears.
 
 To try hot reload, change the module button's message in
 `modules/HelloWorld/HelloWorld.cpp`, run

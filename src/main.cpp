@@ -23,8 +23,13 @@ class Window
 {
 public:
     explicit Window(const std::filesystem::path& directory)
-        : manager(directory / "modules", directory / "modules.conf")
+        : manager(ModuleFramework::ModuleManager::instance())
     {
+        this->manager.addSearchPath(directory / "modules");
+        this->manager.addSearchPathsFromConfig(directory / "modules.conf");
+#ifdef EVETOOL_WITH_HELLOWORLD
+        this->manager.registerModules({HelloWorld::moduleId});
+#endif
         this->window.set_title("EVETool");
         this->window.set_default_size(460, 320);
         this->content.set_margin(16);
@@ -32,14 +37,6 @@ public:
 
         this->content.append(this->modules);
         this->modules.set_selection_mode(Gtk::SelectionMode::SINGLE);
-        for (const auto& info : this->manager.modules())
-        {
-            auto* label = Gtk::make_managed<Gtk::Label>(info.id);
-            label->set_xalign(0);
-            label->set_margin(6);
-            this->modules.append(*label);
-            this->rows.push_back(label);
-        }
 
         this->content.append(this->controls);
         this->controls.append(this->load);
@@ -65,11 +62,14 @@ public:
         this->unload.signal_clicked().connect([this] { this->operate(::Action::Unload); });
         this->reload.signal_clicked().connect([this] { this->operate(::Action::Reload); });
         this->modules.signal_row_selected().connect([this](Gtk::ListBoxRow*) { this->updateControls(); });
-        if (auto* first = this->modules.get_row_at_index(0))
-            this->modules.select_row(*first);
-        else
-            this->operationStatus.set_text("No modules discovered.");
         this->updateControls();
+        if (this->moduleIds.empty())
+            this->operationStatus.set_text("No modules registered.");
+    }
+
+    ~Window()
+    {
+        this->manager.shutdown();
     }
 
     void present(Gtk::Application& application)
@@ -108,7 +108,7 @@ private:
         if (!selected)
             return;
 
-        const auto& id = this->manager.modules()[selected->get_index()].id;
+        const auto id = this->moduleIds[selected->get_index()];
         std::optional<ModuleFramework::Version> required;
 #ifdef EVETOOL_WITH_HELLOWORLD
         if (id == HelloWorld::moduleId)
@@ -139,26 +139,82 @@ private:
 
     void updateControls()
     {
-        const auto& discovered = this->manager.modules();
+        if (this->updatingControls)
+            return;
+        this->updatingControls = true;
+
+        const auto discovered = this->manager.modules();
+        std::vector<std::string> ids;
+        for (const auto& info : discovered)
+            ids.push_back(info.id);
+
+        if (ids != this->moduleIds)
+        {
+            std::string previous;
+            if (const auto* selected = this->modules.get_selected_row())
+                previous = this->moduleIds[selected->get_index()];
+
+            while (auto* child = this->modules.get_first_child())
+                this->modules.remove(*child);
+
+            this->rows.clear();
+            this->moduleIds = std::move(ids);
+            Gtk::ListBoxRow* selection = nullptr;
+            for (std::size_t index = 0; index < discovered.size(); ++index)
+            {
+                const auto& info = discovered[index];
+                auto* label = Gtk::make_managed<Gtk::Label>(info.id);
+                label->set_xalign(0);
+                label->set_margin(6);
+                this->modules.append(*label);
+                this->rows.push_back(label);
+                if (info.id == previous)
+                    selection = this->modules.get_row_at_index(index);
+            }
+            if (!selection)
+                selection = this->modules.get_row_at_index(0);
+            if (selection)
+                this->modules.select_row(*selection);
+        }
+
         for (std::size_t index = 0; index < discovered.size(); ++index)
         {
             const auto& info = discovered[index];
             const bool loaded = this->manager.isLoaded(info.id);
-            this->rows[index]->set_text(info.id + " " + std::to_string(info.version.major) + "."
-                + std::to_string(info.version.minor) + (loaded ? "   Loaded" : "   Unloaded"));
+            std::string description = info.id;
+            if (info.version)
+                description += " " + std::to_string(info.version->major) + "." + std::to_string(info.version->minor);
+            if (loaded)
+                description += "   Loaded";
+            else if (ModuleFramework::hasStatus(info.status, ModuleFramework::LibraryStatus::Opened))
+                description += "   Handle still open";
+            else if (ModuleFramework::hasStatus(info.status, ModuleFramework::LibraryStatus::Mapped))
+                description += "   Still mapped";
+            else if (ModuleFramework::hasStatus(info.status, ModuleFramework::LibraryStatus::Found))
+                description += "   Unloaded";
+            else
+                description += "   Not found";
+            this->rows[index]->set_text(description);
         }
 
         const auto* selected = this->modules.get_selected_row();
-        const bool loaded = selected && this->manager.isLoaded(discovered[selected->get_index()].id);
+        const bool loaded = selected && this->manager.isLoaded(this->moduleIds[selected->get_index()]);
+        const bool opened = selected && ModuleFramework::hasStatus(
+            discovered[selected->get_index()].status, ModuleFramework::LibraryStatus::Opened);
+        const bool mapped = selected && ModuleFramework::hasStatus(
+            discovered[selected->get_index()].status, ModuleFramework::LibraryStatus::Mapped);
         this->load.set_sensitive(selected && !loaded);
-        this->unload.set_sensitive(loaded);
+        this->unload.set_sensitive(loaded || opened || mapped);
         this->reload.set_sensitive(loaded);
+        this->updatingControls = false;
     }
 
     Gtk::ApplicationWindow window;
     Gtk::Box content{Gtk::Orientation::VERTICAL, 10};
     Gtk::ListBox modules;
     std::vector<Gtk::Label*> rows;
+    std::vector<std::string> moduleIds;
+    bool updatingControls = false;
     Gtk::Box controls{Gtk::Orientation::HORIZONTAL, 6};
     Gtk::Button load{"Load"};
     Gtk::Button unload{"Unload"};
@@ -171,7 +227,7 @@ private:
     ModuleFramework::Export<HelloWorld::Greeting> greeting;
     ModuleFramework::Export<HelloWorld::Panel> panel;
 #endif
-    ModuleFramework::ModuleManager manager;
+    ModuleFramework::ModuleManager& manager;
 };
 }
 

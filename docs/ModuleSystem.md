@@ -8,7 +8,7 @@
 
 ## Module Discovery
 
-Discover modules by scanning a predefined directory and additional directories specified in an optional configuration file. Expose module identity and version through a C-linkage metadata entry point.
+The application registers its known runtime modules at startup. Loaded modules may register their own dependencies. Registration is idempotent and does not load a module. The singleton manager maintains a persistent record for each registered ID, including missing modules, and an ordered, appendable list of search directories. Each DynamicLibrary discovers its own platform-specific filename without opening it; metadata identity and version are checked on load.
 
 ## Versioning and Compatibility
 
@@ -20,7 +20,7 @@ Each consumer, including the main application, declares the required version of 
 
 Implement ModuleFramework without third-party module management libraries.
 
-Separate OS-specific operations from platform-independent module management logic. Keep platform-specific code isolated behind a common abstraction.
+Use an abstract NativeLibrary interface for OS-specific loader operations. DynamicLibrary owns the handle, discovers the file, reports errors, and exposes independent Found, Opened and Mapped status flags. Close releases the handle; the manager checks actual unmapping separately and blocks reopening until the library is unmapped. Reuse one DynamicLibrary per registered module. The singleton manager resides in the shared Core.
 
 ## GUI
 
