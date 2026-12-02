@@ -8,7 +8,7 @@
 
 ## Module Discovery
 
-The application registers its known runtime modules at startup. Loaded modules may register their own dependencies. Registration is idempotent and does not load a module. The singleton manager maintains a persistent record for each registered ID, including missing modules, and an ordered, appendable list of search directories. Each DynamicLibrary discovers its own platform-specific filename without opening it; metadata identity and version are checked on load.
+The application registers its known runtime modules at startup. Loaded modules may register their own dependencies. Registration is idempotent and does not load a module. The singleton manager maintains a persistent record for each registered ID, including missing modules, and an ordered, appendable list of search directories. Each DynamicLibrary discovers its own platform-specific filename without opening it; identity and version are read from the platform module marker during discovery; compatibility is checked before opening.
 
 ## Versioning and Compatibility
 
@@ -20,7 +20,7 @@ Each consumer, including the main application, declares the required version of 
 
 Implement ModuleFramework without third-party module management libraries.
 
-Use an abstract NativeLibrary interface for OS-specific loader operations. DynamicLibrary owns the handle, discovers the file, reports errors, and exposes independent Found, Opened and NotMapped status flags. Close only releases the handle. Discovery resolves a canonical absolute path for loading; status compares its basename against the loader's current object names. Retain the previous path until its filename is confirmed unmapped. The manager blocks opening if a matching name is mapped or the check fails, and reports check errors separately. Managed symlinks are supported; duplicate basenames conservatively block loading. External loads under different names or in separate loader namespaces are outside the contract. Reuse one DynamicLibrary per registered module. The singleton manager resides in the shared Core.
+Use an abstract NativeLibrary interface for OS-specific loader operations. DynamicLibrary owns the handle, discovers the file, reports errors, and exposes independent Found, Opened and NotMapped status flags. Close only releases the handle. The public DynamicLibrary::Load checks process memory by module ID before invoking its private open. Linux uses a retained ELF note declared once in the module's C++ source with MODULE_FRAMEWORK_IDENTITY(id, major, minor). Read the note from the disk before loading and verify the actual loaded object's note before creating the module. Status checks by ID independently of discovery and ignores version. Failed checks block Load. Only creation and destruction need C-linkage entry points. Separate loader namespaces, concurrent unmanaged loads and replacing the binary during Load are outside the contract. Reuse one DynamicLibrary per registered module. The singleton manager resides in the shared Core.
 
 ## GUI
 

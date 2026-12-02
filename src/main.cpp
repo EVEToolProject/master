@@ -205,10 +205,10 @@ private:
                 description += "   Handle still open";
             else if (!info.statusError.empty())
                 description += "   Mapping check failed: " + info.statusError;
-            else if (ModuleFramework::hasStatus(info.status, ModuleFramework::LibraryStatus::NotMapped))
-                description += "   Unloaded";
-            else if (ModuleFramework::hasStatus(info.status, ModuleFramework::LibraryStatus::Found))
+            else if (!ModuleFramework::hasStatus(info.status, ModuleFramework::LibraryStatus::NotMapped))
                 description += "   Still mapped";
+            else if (ModuleFramework::hasStatus(info.status, ModuleFramework::LibraryStatus::Found))
+                description += "   Unloaded";
             else
                 description += "   Not found";
             this->rows[index]->set_text(description);
@@ -219,7 +219,6 @@ private:
         const bool opened = selected && ModuleFramework::hasStatus(
             discovered[selected->get_index()].status, ModuleFramework::LibraryStatus::Opened);
         const bool mappingNotConfirmedAbsent = selected
-            && ModuleFramework::hasStatus(discovered[selected->get_index()].status, ModuleFramework::LibraryStatus::Found)
             && !ModuleFramework::hasStatus(discovered[selected->get_index()].status, ModuleFramework::LibraryStatus::NotMapped);
         this->load.set_sensitive(selected && !loaded);
         this->unload.set_sensitive(loaded || opened || mappingNotConfirmedAbsent);

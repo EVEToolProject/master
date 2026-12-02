@@ -9,9 +9,10 @@
 #include <cstring>
 #include <new>
 
+MODULE_FRAMEWORK_IDENTITY("HelloWorld", 1, 0);
+
 namespace
 {
-constexpr ModuleFramework::Metadata metadata{HelloWorld::moduleId, {1, 0}};
 
 class HelloWorldModule final : public ModuleFramework::Module, public HelloWorld::Greeting, public HelloWorld::Panel
 {
@@ -55,11 +56,6 @@ private:
     Gtk::Label status;
     sigc::connection click;
 };
-}
-
-extern "C" const ModuleFramework::Metadata* module_framework_metadata_v1() noexcept
-{
-    return &::metadata;
 }
 
 extern "C" ModuleFramework::Module* module_framework_create_v1() noexcept
