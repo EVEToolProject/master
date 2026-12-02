@@ -10,6 +10,7 @@
 #include <gtkmm/button.h>
 #include <gtkmm/label.h>
 #include <gtkmm/listbox.h>
+#include <gtkmm/scrolledwindow.h>
 
 namespace
 {
@@ -45,6 +46,12 @@ public:
         this->content.append(this->operationStatus);
         this->operationStatus.set_xalign(0);
         this->operationStatus.set_wrap(true);
+        this->errorLog.set_xalign(0);
+        this->errorLog.set_wrap(true);
+        this->errorLog.set_selectable(true);
+        this->logScroll.set_min_content_height(60);
+        this->logScroll.set_child(this->errorLog);
+        this->content.append(this->logScroll);
 
 #ifdef EVETOOL_WITH_HELLOWORLD
         this->content.append(this->hostButton);
@@ -134,6 +141,14 @@ private:
             this->attachHelloWorld();
 #endif
         this->operationStatus.set_text(result.message);
+        if (!result.ok)
+        {
+            auto log = this->errorLog.get_text().raw();
+            if (!log.empty())
+                log += '\n';
+            log += id + ": " + result.message;
+            this->errorLog.set_text(log);
+        }
         this->updateControls();
     }
 
@@ -220,6 +235,8 @@ private:
     Gtk::Button unload{"Unload"};
     Gtk::Button reload{"Reload"};
     Gtk::Label operationStatus;
+    Gtk::Label errorLog;
+    Gtk::ScrolledWindow logScroll;
 #ifdef EVETOOL_WITH_HELLOWORLD
     Gtk::Button hostButton{"Call HelloWorld from EVETool"};
     Gtk::Label hostStatus;
