@@ -67,9 +67,9 @@ public:
         this->content.append(this->hostStatus);
         this->content.append(this->panelBox);
         this->hostButton.signal_clicked().connect([this] {
-            if (!this->greeting.visit([this](HelloWorld::Greeting& object) noexcept {
-                this->hostStatus.set_text(object.message());
-            }))
+            if (auto access = this->greeting.acquire())
+                this->hostStatus.set_text(access->message());
+            else
                 this->hostStatus.set_text("HelloWorld is unavailable.");
         });
 #endif
@@ -111,9 +111,8 @@ private:
                     owner.panelBox.remove(*widget);
                 owner.panel.reset();
             }, this);
-        this->panel.visit([this](HelloWorld::Panel& object) noexcept {
-            this->panelBox.append(object.widget());
-        });
+        if (auto access = this->panel.acquire())
+            this->panelBox.append(access->widget());
         this->hostStatus.set_text("");
     }
 #endif
