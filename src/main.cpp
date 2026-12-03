@@ -101,6 +101,9 @@ private:
         this->greeting = this->manager.acquire<HelloWorld::Greeting>(HelloWorld::moduleId, ::helloVersion,
             [](void* context) noexcept {
                 auto& owner = *static_cast<::Window*>(context);
+                if (auto* widget = owner.panelBox.get_first_child())
+                    owner.panelBox.remove(*widget);
+                owner.panel.reset();
                 owner.greeting.reset();
                 owner.hostStatus.set_text("");
             }, this);
@@ -111,6 +114,7 @@ private:
                     owner.panelBox.remove(*widget);
                 owner.panel.reset();
             }, this);
+        this->greeting.mergeGroup(this->panel);
         if (auto access = this->panel.acquire())
             this->panelBox.append(access->widget());
         this->hostStatus.set_text("");
