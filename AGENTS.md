@@ -8,7 +8,8 @@ Applies to all EVETool repositories. Read the approved central `AGENTS.md` from 
 
 If central instructions are unavailable, do not modify project repositories.
 
-- Modify files only when asked. Use feature branches; every repository's primary branch is `master`. No direct commits to established master; authorized initial commits to empty repositories are allowed. Commit/push only as authorized by the task. Merge only with explicit approval, always squash. Do not rewrite unrelated history without approval.
+- Modify files only when asked. Use feature branches; every repository's primary branch is `master`. No direct commits to established master; authorized initial commits to empty repositories are allowed. Commit/push only as authorized by the task. Merge only with explicit approval. Do not rewrite unrelated history without approval.
+- Integrate feature branches into `master` only with an explicit two-parent merge commit (`git merge --no-ff <feature-branch>` or GitHub **Create a merge commit**). Do not use squash, rebase-and-merge, or fast-forward integration into `master`. Preserve the original feature commits and ancestry; each completed feature integration appears as one merge commit in the first-parent history of `master`. Use `git log --first-parent --oneline master` for the mainline history and `git log --graph --oneline --all` for the full history.
 - Never publish private multibox code, history or confidential configuration or change private repository visibility without approval.
 - Communicate in Ukrainian unless asked otherwise; write shared technical documentation in English.
 
