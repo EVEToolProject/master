@@ -17,7 +17,7 @@ namespace
 enum class Action { Load, Unload, Reload };
 
 #ifdef EVETOOL_WITH_HELLOWORLD
-constexpr ModuleFramework::Version helloVersion{1, 0};
+constexpr ModuleFramework::Version helloVersion{2, 0};
 #endif
 
 std::string moduleName(std::uint32_t id)
@@ -68,7 +68,11 @@ public:
         this->content.append(this->panelBox);
         this->hostButton.signal_clicked().connect([this] {
             if (auto access = this->greeting.acquire())
-                this->hostStatus.set_text(access->message());
+            {
+                std::string message;
+                access.call<&HelloWorld::Greeting::message>(message);
+                this->hostStatus.set_text(message);
+            }
             else
                 this->hostStatus.set_text("HelloWorld is unavailable.");
         });
@@ -98,7 +102,7 @@ private:
 #ifdef EVETOOL_WITH_HELLOWORLD
     void attachHelloWorld()
     {
-        this->greeting = this->manager.acquire<HelloWorld::Greeting>(HelloWorld::moduleId, ::helloVersion,
+        this->manager.acquireInto(this->greeting, HelloWorld::moduleId, ::helloVersion,
             [](void* context) noexcept {
                 auto& owner = *static_cast<::Window*>(context);
                 if (auto* widget = owner.panelBox.get_first_child())
@@ -107,16 +111,16 @@ private:
                 owner.greeting.reset();
                 owner.hostStatus.set_text("");
             }, this);
-        this->panel = this->manager.acquire<HelloWorld::Panel>(HelloWorld::moduleId, ::helloVersion,
+        this->manager.acquireInto(this->panel, HelloWorld::moduleId, ::helloVersion,
             [](void* context) noexcept {
                 auto& owner = *static_cast<::Window*>(context);
                 if (auto* widget = owner.panelBox.get_first_child())
                     owner.panelBox.remove(*widget);
                 owner.panel.reset();
             }, this);
-        this->greeting.mergeGroup(this->panel);
+        this->panel.changeGroup(this->greeting);
         if (auto access = this->panel.acquire())
-            this->panelBox.append(access->widget());
+            access.call<&HelloWorld::Panel::attach>(this->panelBox);
         this->hostStatus.set_text("");
     }
 #endif

@@ -6,6 +6,44 @@
 - Hot reload is Unload followed by Load, regardless of whether the binary has changed. Modules must actually unload.
 - Every exported object reference must be tracked through a managed container with a consumer-provided cleanup callback. Invoke these callbacks before unloading. Remaining references or active calls prevent unloading.
 
+## Export ownership and synchronization
+
+- Each `Export<T>` and its nested `Access` are private to their consumer object,
+  noncopyable and nonmovable. Never expose them or raw module interfaces to
+  another consumer. Explicitly create a new export for the same module object
+  with `createExport()` or `createExport(cleanup, context)`; use a separate
+  cleanup group for an independent consumer. Use `createExportInto(slot, ...)`
+  to create it in an existing empty slot, such as a newly emplaced list node.
+- Initialize directly from `ModuleManager::acquire<T>()`, or use
+  `acquireInto(slot, ...)` for an empty existing slot. Call through a checked
+  `Access::call<Method>()` only. Invalid access throws `InvalidExportAccess`.
+  Interface methods are noexcept; interface results become new exports in the
+  same group, and vectors of interface pointers become stable
+  `std::list<Export<T>>` collections. Independent values may be returned directly.
+- Reset and destruction revoke all access objects and release their ActiveCall
+  guards. Split and changeGroup affect one export only and reject live access;
+  cross-module group changes are forbidden.
+- Consumers synchronize use, acquisition, revocation, reset, destruction and
+  cleanup of their own exports/accesses. Do not reset, revoke or destroy an
+  export or access during its call, including via same-thread reentrancy.
+  The module implementation is responsible for thread safety of its own methods.
+- Keep cleanup callback code and context alive until the group is released and
+  any ongoing cleanup returns. Cleanup runs synchronously on the unload caller's
+  thread and must obey consumer synchronization, including GTK thread affinity.
+  Detach external resources before resetting exports. Cleanup must not attempt
+  to reacquire the unloading module or wait for operations blocked by unload;
+  it can be repeated after an unsuccessful unload.
+- Core owns group creation and the per-module weak registry, protecting it
+  independently of consumer synchronization. Groups contain only module
+  ownership, cleanup and context; no export backreferences. Exclusive module
+  access excludes ActiveCall guards and new acquisitions. Core calls each
+  still-live group once, drops temporary shared references, and refuses unload
+  if any group survives. No registry mutex is held during consumer callbacks.
+- Serialize manager topology/discovery/lifecycle/status operations on the owning
+  thread. Independent consumers may acquire exports and register groups in
+  parallel while the manager topology is stable. Shutdown must precede
+  destruction of consumer cleanup contexts.
+
 ## Module Discovery
 
 The application registers its known runtime modules at startup. Loaded modules may register their own dependencies. Module IDs are unique, manually assigned nonzero uint32_t values (not hashes or display names). Registration is idempotent and does not load a module. The singleton manager maintains a persistent record for each registered ID, including missing modules, and an ordered, appendable list of search directories. Each DynamicLibrary discovers its own platform-specific filename without opening it; identity and version are read from the platform module marker during discovery; compatibility is checked before opening.
@@ -29,3 +67,5 @@ Use an abstract NativeLibrary interface for OS-specific loader operations. Dynam
 - Use GTK4/gtkmm with one host application and main loop.
 - Replace GTK/gtkmm inheritance with composition when migrating GUI code into modules. New GUI code must also use composition. No module may contain classes derived from GTK/gtkmm classes.
 - Do not register custom GTypes referencing unloadable code.
+
+- GTK integration uses host-owned containers: `Panel::attach(Gtk::Box&) noexcept` attaches the module-owned widget without exporting a GTK reference. Host cleanup removes the widget before releasing the export. The generic framework has no GTK-specific return-type exception.

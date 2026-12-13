@@ -10,7 +10,7 @@
 #include <new>
 
 static_assert(HelloWorld::moduleId == 1);
-MODULE_FRAMEWORK_IDENTITY(1, 1, 0);
+MODULE_FRAMEWORK_IDENTITY(1, 2, 0);
 
 namespace
 {
@@ -41,14 +41,14 @@ public:
         return nullptr;
     }
 
-    const char* message() const noexcept override
+    void message(std::string& output) const noexcept override
     {
-        return "Hello from HelloWorld!";
+        output = "Hello from HelloWorld!";
     }
 
-    Gtk::Widget& widget() noexcept override
+    void attach(Gtk::Box& container) noexcept override
     {
-        return this->view;
+        container.append(this->view);
     }
 
 private:

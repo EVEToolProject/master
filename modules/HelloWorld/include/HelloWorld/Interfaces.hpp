@@ -1,10 +1,11 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 namespace Gtk
 {
-class Widget;
+class Box;
 }
 
 namespace HelloWorld
@@ -17,7 +18,7 @@ public:
     static constexpr char id[] = "HelloWorld.Greeting";
 
     virtual ~Greeting() = default;
-    virtual const char* message() const noexcept = 0;
+    virtual void message(std::string& output) const noexcept = 0;
 };
 
 class Panel
@@ -26,6 +27,6 @@ public:
     static constexpr char id[] = "HelloWorld.Panel";
 
     virtual ~Panel() = default;
-    virtual Gtk::Widget& widget() noexcept = 0;
+    virtual void attach(Gtk::Box& container) noexcept = 0;
 };
 }
