@@ -13,15 +13,15 @@
   another consumer. Explicitly create a new export for the same module object
   with `createExport()` or `createExport(cleanup, context)`; use a separate
   cleanup group for an independent consumer.
-  For a list, use `exports.emplace_back(ModuleFramework::CreateExport, source)`
-  and append cleanup and context arguments for a separate group.
-- Initialize directly from `ModuleManager::acquire<T>()`. Reset is final for
-  that instance. Construct a new export after reload. Call through a checked
-  `Access::call<Method>()` only. Invalid access throws `InvalidExportAccess`.
-  Interface methods are noexcept; interface results become new exports in the
-  same group, and vectors of interface pointers become stable
-  `std::list<Export<T>>` collections. Independent values may be returned directly.
-- Reset and destruction revoke all access objects and release their ActiveCall
+- Acquisition, cloning and interface results return
+  `std::unique_ptr<ModuleFramework::Export<T>>`. Check the pointer before
+  calling `owner->acquire()`, then check the access before calling
+  `Access::call<Method>()`. Invalid access throws `InvalidExportAccess`.
+  Interface methods are noexcept. Interface results share the parent group.
+  Vectors become `std::vector<std::unique_ptr<Export<T>>>` with null entries
+  preserved. Independent values may be returned directly.
+- Moving the owner preserves the export address. Resetting the owner destroys
+  the export, revokes all access objects and releases their ActiveCall
   guards. Split and changeGroup affect one export only and reject live access;
   cross-module group changes are forbidden.
 - Consumers synchronize use, acquisition, revocation, reset, destruction and
