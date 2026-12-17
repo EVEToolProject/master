@@ -1,4 +1,5 @@
 #include <ModuleFramework/ModuleManager.hpp>
+#include <optional>
 
 #ifdef EVETOOL_WITH_HELLOWORLD
 #include <HelloWorld/Interfaces.hpp>
@@ -67,7 +68,8 @@ public:
         this->content.append(this->hostStatus);
         this->content.append(this->panelBox);
         this->hostButton.signal_clicked().connect([this] {
-            if (auto access = this->greeting.acquire())
+            if (auto access = this->hello ? this->hello->greeting.acquire()
+                                          : ModuleFramework::Export<HelloWorld::Greeting>::Access{})
             {
                 std::string message;
                 access.call<&HelloWorld::Greeting::message>(message);
@@ -100,26 +102,34 @@ public:
 
 private:
 #ifdef EVETOOL_WITH_HELLOWORLD
+    struct HelloExports
+    {
+        explicit HelloExports(::Window& owner)
+            : greeting(owner.manager.acquire<HelloWorld::Greeting>(
+                  HelloWorld::moduleId, ::helloVersion, &::Window::detachHelloWorld, &owner)),
+              panel(owner.manager.acquire<HelloWorld::Panel>(
+                  HelloWorld::moduleId, ::helloVersion, &::Window::detachHelloWorld, &owner))
+        {
+            this->panel.changeGroup(this->greeting);
+        }
+
+        ModuleFramework::Export<HelloWorld::Greeting> greeting;
+        ModuleFramework::Export<HelloWorld::Panel> panel;
+    };
+
+    static void detachHelloWorld(void* context) noexcept
+    {
+        auto& owner = *static_cast<::Window*>(context);
+        if (auto* widget = owner.panelBox.get_first_child())
+            owner.panelBox.remove(*widget);
+        owner.hello.reset();
+        owner.hostStatus.set_text("");
+    }
+
     void attachHelloWorld()
     {
-        this->manager.acquireInto(this->greeting, HelloWorld::moduleId, ::helloVersion,
-            [](void* context) noexcept {
-                auto& owner = *static_cast<::Window*>(context);
-                if (auto* widget = owner.panelBox.get_first_child())
-                    owner.panelBox.remove(*widget);
-                owner.panel.reset();
-                owner.greeting.reset();
-                owner.hostStatus.set_text("");
-            }, this);
-        this->manager.acquireInto(this->panel, HelloWorld::moduleId, ::helloVersion,
-            [](void* context) noexcept {
-                auto& owner = *static_cast<::Window*>(context);
-                if (auto* widget = owner.panelBox.get_first_child())
-                    owner.panelBox.remove(*widget);
-                owner.panel.reset();
-            }, this);
-        this->panel.changeGroup(this->greeting);
-        if (auto access = this->panel.acquire())
+        auto& exports = this->hello.emplace(*this);
+        if (auto access = exports.panel.acquire())
             access.call<&HelloWorld::Panel::attach>(this->panelBox);
         this->hostStatus.set_text("");
     }
@@ -259,8 +269,7 @@ private:
     Gtk::Button hostButton{"Call HelloWorld from EVETool"};
     Gtk::Label hostStatus;
     Gtk::Box panelBox{Gtk::Orientation::VERTICAL};
-    ModuleFramework::Export<HelloWorld::Greeting> greeting;
-    ModuleFramework::Export<HelloWorld::Panel> panel;
+    std::optional<::Window::HelloExports> hello;
 #endif
     ModuleFramework::ModuleManager& manager;
 };

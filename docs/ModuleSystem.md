@@ -12,10 +12,11 @@
   noncopyable and nonmovable. Never expose them or raw module interfaces to
   another consumer. Explicitly create a new export for the same module object
   with `createExport()` or `createExport(cleanup, context)`; use a separate
-  cleanup group for an independent consumer. Use `createExportInto(slot, ...)`
-  to create it in an existing empty slot, such as a newly emplaced list node.
-- Initialize directly from `ModuleManager::acquire<T>()`, or use
-  `acquireInto(slot, ...)` for an empty existing slot. Call through a checked
+  cleanup group for an independent consumer.
+  For a list, use `exports.emplace_back(ModuleFramework::CreateExport, source)`
+  and append cleanup and context arguments for a separate group.
+- Initialize directly from `ModuleManager::acquire<T>()`. Reset is final for
+  that instance. Construct a new export after reload. Call through a checked
   `Access::call<Method>()` only. Invalid access throws `InvalidExportAccess`.
   Interface methods are noexcept; interface results become new exports in the
   same group, and vectors of interface pointers become stable
