@@ -32,6 +32,9 @@ std::string moduleName(std::uint32_t id)
 }
 
 class Window
+#ifdef EVETOOL_WITH_HELLOWORLD
+    : private ModuleFramework::ExportGroup
+#endif
 {
 public:
     explicit Window(const std::filesystem::path& directory)
@@ -103,26 +106,23 @@ public:
 
 private:
 #ifdef EVETOOL_WITH_HELLOWORLD
-    static void detachHelloWorld(void* context) noexcept
+    void cleanup() noexcept override
     {
-        auto& owner = *static_cast<::Window*>(context);
-        if (auto* widget = owner.panelBox.get_first_child())
-            owner.panelBox.remove(*widget);
-        owner.panel.reset();
-        owner.greeting.reset();
-        owner.hostStatus.set_text("");
+        if (auto* widget = this->panelBox.get_first_child())
+            this->panelBox.remove(*widget);
+        this->panel.reset();
+        this->greeting.reset();
+        this->hostStatus.set_text("");
     }
 
     void attachHelloWorld()
     {
         this->greeting = this->manager.acquire<HelloWorld::Greeting>(
-            HelloWorld::moduleId, ::helloVersion, &::Window::detachHelloWorld, this);
+            HelloWorld::moduleId, ::helloVersion, *this);
         this->panel = this->manager.acquire<HelloWorld::Panel>(
-            HelloWorld::moduleId, ::helloVersion, &::Window::detachHelloWorld, this);
+            HelloWorld::moduleId, ::helloVersion, *this);
         if (this->panel)
         {
-            if (this->greeting)
-                this->panel->changeGroup(*this->greeting);
             if (auto access = this->panel->acquire())
                 access.call<&HelloWorld::Panel::attach>(this->panelBox);
         }

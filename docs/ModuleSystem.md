@@ -4,42 +4,47 @@
 
 - Use `dlopen/dlsym/dlclose`, C-linkage entry points and abstract C++ interfaces.
 - Hot reload is Unload followed by Load, regardless of whether the binary has changed. Modules must actually unload.
-- Every exported object reference must be tracked through a managed container with a consumer-provided cleanup callback. Invoke these callbacks before unloading. Remaining references or active calls prevent unloading.
+- Release external resources during cleanup. Invalidate remaining exports before module destruction.
 
 ## Export ownership and synchronization
 
-- Each `Export<T>` and its nested `Access` are private to their consumer object,
-  noncopyable and nonmovable. Never expose them or raw module interfaces to
-  another consumer. Explicitly create a new export for the same module object
-  with `createExport()` or `createExport(cleanup, context)`; use a separate
-  cleanup group for an independent consumer.
-- Acquisition, cloning and interface results return
-  `std::unique_ptr<ModuleFramework::Export<T>>`. Check the pointer before
-  calling `owner->acquire()`, then check the access before calling
-  `Access::call<Method>()`. Invalid access throws `InvalidExportAccess`.
-  Interface methods are noexcept. Interface results share the parent group.
-  Vectors become `std::vector<std::unique_ptr<Export<T>>>` with null entries
-  preserved. Independent values may be returned directly.
-- Moving the owner preserves the export address. Resetting the owner destroys
-  the export, revokes all access objects and releases their ActiveCall
-  guards. Split and changeGroup affect one export only and reject live access;
-  cross-module group changes are forbidden.
-- Consumers synchronize use, acquisition, revocation, reset, destruction and
-  cleanup of their own exports/accesses. Do not reset, revoke or destroy an
-  export or access during its call, including via same-thread reentrancy.
-  The module implementation is responsible for thread safety of its own methods.
-- Keep cleanup callback code and context alive until the group is released and
-  any ongoing cleanup returns. Cleanup runs synchronously on the unload caller's
-  thread and must obey consumer synchronization, including GTK thread affinity.
-  Detach external resources before resetting exports. Cleanup must not attempt
-  to reacquire the unloading module or wait for operations blocked by unload;
-  it can be repeated after an unsuccessful unload.
-- Core owns group creation and the per-module weak registry, protecting it
-  independently of consumer synchronization. Groups contain only module
-  ownership, cleanup and context; no export backreferences. Exclusive module
-  access excludes ActiveCall guards and new acquisitions. Core calls each
-  still-live group once, drops temporary shared references, and refuses unload
-  if any group survives. No registry mutex is held during consumer callbacks.
+Derive the consumer from `ModuleFramework::ExportGroup` and override
+`void cleanup() noexcept`. Pass `*this` to `manager.acquire<T>(id, version, *this)`.
+Use one group per module at a time. Multiple acquisitions share a registration
+until its last export is released or invalidated. An empty group can be reused.
+
+Acquisition, cloning and interface results return `std::unique_ptr<ModuleFramework::Export<T>>`.
+A null pointer means creation failed or the module returned null. A non-null
+pointer can outlive the module. Test `owner && *owner` for a live export.
+Calling `owner->acquire()` on an invalidated export throws `InvalidExportAccess`.
+A temporarily busy module returns an empty access. Check the access before using
+`access.call<&Interface::method>(args...)`. Calling through a revoked access
+throws `InvalidExportAccess`. Interface methods are noexcept. Independent values
+pass through directly. Interface pointers and references share the parent group.
+Vectors become `std::vector<std::unique_ptr<Export<T>>>` with null positions preserved.
+
+Exports and accesses cannot be copied or moved. Moving the owning pointer preserves
+the export address. Destroying an export revokes its accesses. Keep each export
+private to its consumer. Clone with `owner->createExport()` or pass another group
+to `owner->createExport(consumer)`. Use `owner->split(consumer)` or
+`owner->changeGroup(*destination)` to transfer a single export without live
+accesses. Cross-module transfers are rejected.
+
+An active access prevents unload from starting. With exclusive module access,
+Core calls each still-live group's `cleanup()` once, without holding the registry
+mutex. Detach external resources such as GTK widgets here. Cleanup may release
+exports or destroy other consumers. After all callbacks, Core invalidates every
+remaining export before destroying the module and closing its library. The module
+owns the underlying objects. Invalidated exports never revive on reload.
+Destroying a consumer also invalidates escaped exports and revokes their accesses,
+without calling virtual cleanup from the base destructor.
+
+Serialize consumer destruction with unload and synchronize operations on each
+group, including cleanup and invalidation. Never destroy, reset or revoke an owner
+or access during a call, including via reentrancy. Run cleanup on the consumer's
+required thread. Do not wait for operations blocked by unload. Independent groups
+can register concurrently while manager topology is stable.
+
 - Serialize manager topology/discovery/lifecycle/status operations on the owning
   thread. Independent consumers may acquire exports and register groups in
   parallel while the manager topology is stable. Shutdown must precede
